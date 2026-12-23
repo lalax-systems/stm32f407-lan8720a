@@ -8,12 +8,10 @@ Incluye:
 
 - **`ethernet_test/`** — sketch Arduino/STM32duino con LwIP: cliente DHCP (con
   fallback a IP fija `192.168.1.177`) y servidor HTTP en el puerto 80.
-- **`arduino_blink/`** — sketch mínimo para encender los LEDs D2/D3.
-- **`blink/`** — blink *bare-metal* en C (tabla de vectores y linker script
-  propios) compilado con `clang` + `rust-lld`, sin `arm-none-eabi-gcc`.
 - **`scripts/patch_stm32_core.py`** — parches idempotentes del core STM32duino
   necesarios para esta placa + LAN8720A (y para subir desde Arduino IDE 1.8.19).
 - **`openocd.cfg`** — configuración de OpenOCD por SWD.
+- **`docs/images/`** — fotos del montaje.
 
 Probado con: STM32duino core 3.1.0, STM32duino LwIP 2.2.1, STM32duino
 STM32Ethernet 1.6.1, Arduino IDE 1.8.19 / arduino-cli 1.5.1, pyOCD 0.47.0,
@@ -242,42 +240,7 @@ Notas:
   `ETH_MACMIIAR` y `0x40028014` es `ETH_MACMIIDR`; el IDR de GPIO son
   `0x40020010` (GPIOA) y `0x40020810` (GPIOC).
 
-## 6. Ejemplos de LEDs
-
-### 6.1 `arduino_blink/arduino_blink.ino`
-
-Enciende fijos los LEDs D2 (PA6) y D3 (PA7), activos a bajo:
-
-```cpp
-digitalWrite(LED_D2, LOW);
-digitalWrite(LED_D3, LOW);
-```
-
-### 6.2 `blink/` (bare-metal en C)
-
-Blink alternando D2/D3 sin Arduino, compilado con `clang` y el `rust-lld`
-del toolchain de Rust (no hace falta `arm-none-eabi-gcc`):
-
-```bash
-cd blink
-make          # genera build/blink.elf y build/blink.bin
-make flash    # flashea con pyOCD (se puede ajustar la ruta en el Makefile)
-```
-
-Archivos:
-
-- `startup.S` — `Reset_Handler`: copia `.data`, limpia `.bss` y llama a `main`.
-- `main.c` — tabla de vectores (`g_pfnVectors`), handlers, configuración de
-  GPIOA y bucle de parpadeo.
-- `linker.ld` — FLASH 512 KB en `0x08000000`, RAM 128 KB en `0x20000000` y
-  `_estack = 0x20020000`.
-- `Makefile` — `clang --target=thumbv7em-none-eabi`, `rust-lld`, `llvm-objcopy`.
-
-**Cuidado con la RAM**: el STM32F407VE tiene 128 KB de SRAM normal
-(`0x20000000`–`0x20020000`) más 64 KB de CCM en `0x10000000` (no contigua).
-Poner el stack en `0x20030000` provoca `STKERR` y HardFault al primer apilado.
-
-## 7. Estructura del proyecto
+## 6. Estructura del proyecto
 
 ```
 .
@@ -285,13 +248,12 @@ Poner el stack en `0x20030000` provoca `STKERR` y HardFault al primer apilado.
 ├── LICENSE
 ├── openocd.cfg                  # OpenOCD por SWD (CMSIS-DAP + stm32f4x)
 ├── ethernet_test/               # Sketch Arduino: DHCP + fallback + web server
-├── arduino_blink/               # Sketch Arduino: LEDs D2/D3 encendidos
-├── blink/                       # Blink bare-metal (C + startup.S + linker.ld)
+├── docs/images/                 # Fotos del montaje
 └── scripts/
     └── patch_stm32_core.py      # Parches idempotentes del core STM32duino
 ```
 
-## 8. Resumen del funcionamiento del sketch Ethernet
+## 7. Resumen del funcionamiento del sketch Ethernet
 
 - `Serial` es el USB CDC de la placa; `Serial1` es USART1 (TX=PA9, RX=PA10).
 - `Ethernet.begin(mac, 8000)` intenta DHCP durante 8 s; si falla, se configura
@@ -302,7 +264,7 @@ Poner el stack en `0x20030000` provoca `STKERR` y HardFault al primer apilado.
   `stm32_eth_scheduler()`; no hace falta llamar a `Ethernet.maintain()` en el
   `loop()`.
 
-## 9. Problemas encontrados y soluciones (troubleshooting)
+## 8. Problemas encontrados y soluciones (troubleshooting)
 
 | Síntoma | Causa / solución |
 |---|---|
@@ -312,13 +274,12 @@ Poner el stack en `0x20030000` provoca `STKERR` y HardFault al primer apilado.
 | OpenOCD al flashear: `CMSIS-DAP transfer count mismatch`, segfault | Bug del firmware de este clon CMSIS-DAP con el driver de OpenOCD 0.12.0; usa pyOCD o el xpack-openocd del core (IDE *OpenOCD DapLink*). |
 | El PHY no responde por MDIO (todo `0xFFFF`) | Revisa alimentación 3,3 V/GND del módulo, MDC→PC1 y MDIO→PA2, y la dirección PHY. Comprueba con SWD leyendo `0x40028010/0x40028014` (PA bits 15:11, MR bits 10:6). |
 | El enlace con el PC va a 100 Mbps pero `ping` no responde | El MAC estaba a 10 Mbps porque la librería usaba PHY addr 0; el módulo está en addr 1. Aplica el parche (`LAN8742A_PHY_ADDRESS 0x01U`). |
-| HardFault con `STKERR`/`IMPRECISERR` en firmware de la placa | Stack inicial en `0x20030000` (fuera de la SRAM contigua de 128 KB). Usa `_estack = 0x20020000`. |
 | No aparece `/dev/ttyACM0` | USB de la placa con cable solo-carga o firmware sin *USB support: Enabled (generic 'Serial')*. |
 | Monitor Serie vacío | El sketch imprime antes de que el USB CDC enumere; pulsa RST con el puerto abierto/reabriéndolo. |
 | `Link: OFF` o no hay IP | Cable de red no conectado al otro extremo, módulo sin 50 MHz en `nINT/REFCLK`, o `CRS` cargado por el LED D3 (quita R14). |
 | Tras actualizar el core STM32duino nada compila/falla | Vuelve a ejecutar `python3 scripts/patch_stm32_core.py` (detecta la nueva versión). |
 
-## 10. Referencias
+## 9. Referencias
 
 - Placa Black F407VE (esquemático, pinout): https://github.com/mcauser/BLACK_F407VE
 - STM32duino Arduino core: https://github.com/stm32duino/Arduino_Core_STM32
@@ -328,6 +289,6 @@ Poner el stack en `0x20030000` provoca `STKERR` y HardFault al primer apilado.
 - OpenOCD: https://openocd.org/
 - STM32F407VE: https://www.st.com/en/microcontrollers-microprocessors/stm32f407ve.html
 
-## 11. Licencia
+## 10. Licencia
 
 MIT — ver `LICENSE`.

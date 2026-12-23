@@ -13,12 +13,10 @@ CMSIS-DAP "Keil ULINK2 CMSIS-DAP" clone (FW 1.0).
 
 - `ethernet_test/` — STM32duino sketch: DHCP client with static fallback
   (`192.168.1.177`) and an HTTP server on port 80.
-- `arduino_blink/` — minimal sketch that turns on LEDs D2/D3.
-- `blink/` — bare-metal C blink (custom vector table/linker script) built with
-  `clang` + `rust-lld`, no `arm-none-eabi-gcc` required.
 - `scripts/patch_stm32_core.py` — idempotent core patches required for this
   board + LAN8720A and for Arduino IDE 1.8.19 uploads.
 - `openocd.cfg` — OpenOCD SWD configuration.
+- `docs/images/` — setup photos.
 
 ## Wiring (LAN8720A module labels → STM32F407)
 
@@ -110,19 +108,6 @@ python3 -m venv ~/.local/share/pyocd-venv
   xpack-openocd 0.12.0+dev from the STM32 core (Arduino IDE *OpenOCD DapLink*).
 - Optional USB DFU (no debug): BOOT0=1 (`BT0` to 3V3), BT1=GND, reset → device
   `0483:df11`; flash a `.bin` at `0x08000000` with `dfu-util`; BOOT0 back to GND.
-
-## Bare-metal blink (`blink/`)
-
-```bash
-cd blink
-make        # clang + rust-lld -> build/blink.elf, build/blink.bin
-make flash  # pyOCD (adjust path in Makefile if needed)
-```
-
-The linker script uses `_estack = 0x20020000`. The STM32F407VE has 128 KB of
-contiguous SRAM at `0x20000000` plus 64 KB of CCM at `0x10000000` (not
-contiguous); a stack top at `0x20030000` causes a `STKERR` HardFault on the
-first stacking operation.
 
 ## Troubleshooting highlights
 

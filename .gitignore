@@ -1,5 +1,4 @@
 # Build outputs
-blink/build/
 build/
 **/*.o
 **/*.elf
