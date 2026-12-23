@@ -35,6 +35,17 @@ sonda CMSIS-DAP "Keil ULINK2 CMSIS-DAP" (clon, FW 1.0).
   Monitor Serie USB CDC).
 - Cables dupont y, si se quiere, un polímetro.
 
+### Galería
+
+| | |
+|---|---|
+| <img src="docs/images/board-f407ve-connected.jpg" width="320" alt="Black F407VE con LAN8720A cableado"> | <img src="docs/images/lan8720a-module.jpg" width="320" alt="Módulo LAN8720A con cable Ethernet"> |
+| *Black F407VE con el LAN8720A cableado y LEDs encendidos* | *Módulo LAN8720A con el cable de red conectado* |
+| <img src="docs/images/setup-overview.jpg" width="320" alt="Vista general del montaje"> | <img src="docs/images/setup-overview-2.jpg" width="320" alt="Vista general del montaje con sonda CMSIS-DAP"> |
+| *Montaje completo: placa, módulo y sonda CMSIS-DAP* | *Otra vista del montaje* |
+| <img src="docs/images/cmsis-dap-probe.jpg" width="320" alt="Sonda CMSIS-DAP (clon Keil ULINK2)"> | <img src="docs/images/board-f407ve-jtag.jpg" width="320" alt="Black F407VE con cable plano conectado"> |
+| *Sonda CMSIS-DAP "Keil ULINK2 CMSIS-DAP"* | *Black F407VE con el cable plano SWD/JTAG conectado* |
+
 ## 2. Cableado LAN8720A ↔ STM32F407
 
 Etiquetas tal como aparecen en el módulo LAN8720A (header 2×6):

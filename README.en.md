@@ -41,6 +41,17 @@ Notes: the module must output 50 MHz on `nINT/REFCLK`; PB12/PB13/PC5 are also
 connected to the TFT connector, so don't use the TFT at the same time. The
 tested module answers at **PHY address 1** (`PHYID1=0x0007`, `PHYID2=0xC0F1`).
 
+## Gallery
+
+| | |
+|---|---|
+| <img src="docs/images/board-f407ve-connected.jpg" width="320" alt="Black F407VE wired to LAN8720A"> | <img src="docs/images/lan8720a-module.jpg" width="320" alt="LAN8720A module with Ethernet cable"> |
+| *Black F407VE wired to the LAN8720A, LEDs on* | *LAN8720A module with the Ethernet cable connected* |
+| <img src="docs/images/setup-overview.jpg" width="320" alt="Setup overview"> | <img src="docs/images/setup-overview-2.jpg" width="320" alt="Setup overview with CMSIS-DAP probe"> |
+| *Complete setup: board, module and CMSIS-DAP probe* | *Another overview* |
+| <img src="docs/images/cmsis-dap-probe.jpg" width="320" alt="CMSIS-DAP probe (Keil ULINK2 clone)"> | <img src="docs/images/board-f407ve-jtag.jpg" width="320" alt="Black F407VE with flat SWD/JTAG cable"> |
+| *CMSIS-DAP probe "Keil ULINK2 CMSIS-DAP"* | *Black F407VE with the SWD/JTAG ribbon connected* |
+
 ## Quick start (Arduino IDE / arduino-cli)
 
 1. Add the STM32 boards URL and install core 3.1.0:
