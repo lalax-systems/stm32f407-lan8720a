@@ -41,16 +41,16 @@ button{background:#1c2747;color:var(--txt);border:1px solid var(--line);padding:
 button:hover{border-color:var(--acc);color:var(--acc)}
 footer{color:var(--mut);font-size:12px;margin-top:22px;text-align:center}
 </style></head><body><div class="wrap">
-<header><div><h1>STM32F407 <span>+</span> LAN8720A</h1><div class="sub">Panel de control en tiempo real · LwIP + STM32duino</div></div>
-<div class="pill"><span id="dot" class="dot"></span><span id="linkTxt">Comprobando enlace…</span></div></header>
+<header><div><h1>STM32F407 <span>+</span> LAN8720A</h1><div class="sub">Real-time control panel · LwIP + STM32duino</div></div>
+<div class="pill"><span id="dot" class="dot"></span><span id="linkTxt">Checking link…</span></div></header>
 <div class="grid">
-<div class="card c4"><h2>Red</h2><div class="big mono" id="ip">—</div><div class="small mono" id="mac">—</div><div class="small">Latencia web: <span id="lat" class="mono">—</span> ms</div></div>
-<div class="card c4"><h2>Temperatura del chip</h2><div class="big"><span id="temp">—</span><span style="font-size:16px;color:var(--mut)"> °C</span></div><canvas id="chart" width="300" height="58"></canvas></div>
-<div class="card c4"><h2>Alimentación</h2><div class="big"><span id="vdda">—</span><span style="font-size:16px;color:var(--mut)"> V</span></div><div class="small">VDDA estimada con VREFINT</div><div class="small">Uptime: <span id="up" class="mono">—</span></div></div>
-<div class="card c6"><h2>LED D2 (PA6)</h2><div class="row"><input id="br" type="range" min="0" max="100" value="0"><span id="brTxt" class="mono" style="width:44px;text-align:right">0%</span></div><div class="row" style="margin-top:12px"><button data-b="0">Apagar</button><button data-b="25">25%</button><button data-b="50">50%</button><button data-b="100">Máximo</button></div><div class="small">PWM por TIM3 · D3 (PA7) está ocupado por CRS_DV</div></div>
-<div class="card c6"><h2>MCU</h2><div class="small mono" id="uid">UID: —</div><div class="small mono" id="chip">—</div><div class="small">Peticiones HTTP: <span id="req" class="mono">0</span></div></div>
+<div class="card c4"><h2>Network</h2><div class="big mono" id="ip">—</div><div class="small mono" id="mac">—</div><div class="small">Web latency: <span id="lat" class="mono">—</span> ms</div></div>
+<div class="card c4"><h2>Chip temperature</h2><div class="big"><span id="temp">—</span><span style="font-size:16px;color:var(--mut)"> °C</span></div><canvas id="chart" width="300" height="58"></canvas></div>
+<div class="card c4"><h2>Power</h2><div class="big"><span id="vdda">—</span><span style="font-size:16px;color:var(--mut)"> V</span></div><div class="small">VDDA estimated from VREFINT</div><div class="small">Uptime: <span id="up" class="mono">—</span></div></div>
+<div class="card c6"><h2>LED D2 (PA6)</h2><div class="row"><input id="br" type="range" min="0" max="100" value="0"><span id="brTxt" class="mono" style="width:44px;text-align:right">0%</span></div><div class="row" style="margin-top:12px"><button data-b="0">Off</button><button data-b="25">25%</button><button data-b="50">50%</button><button data-b="100">Max</button></div><div class="small">TIM3 PWM · D3 (PA7) is used by CRS_DV</div></div>
+<div class="card c6"><h2>MCU</h2><div class="small mono" id="uid">UID: —</div><div class="small mono" id="chip">—</div><div class="small">HTTP requests: <span id="req" class="mono">0</span></div></div>
 </div>
-<footer>Servido por un STM32F407VET6 con LAN8720A por RMII · <span id="host" class="mono"></span></footer>
+<footer>Served by an STM32F407VET6 + LAN8720A over RMII · <span id="host" class="mono"></span></footer>
 </div>
 <script>
 const $=id=>document.getElementById(id);const hist=new Array(60).fill(null);
@@ -59,12 +59,12 @@ function draw(){const c=$('chart'),ctx=c.getContext('2d'),w=c.width,h=c.height;c
 let busy=false;
 async function refresh(){if(busy)return;busy=true;const t0=performance.now();try{const r=await fetch('/api/status',{cache:'no-store'});const d=await r.json();
 $('lat').textContent=(performance.now()-t0).toFixed(1);$('ip').textContent=d.ip;$('mac').textContent=d.mac;
-$('dot').className='dot '+(d.link?'on':'off');$('linkTxt').textContent=d.link?'Enlace activo':'Sin enlace';
+$('dot').className='dot '+(d.link?'on':'off');$('linkTxt').textContent=d.link?'Link up':'Link down';
 $('temp').textContent=d.temp_c.toFixed(1);$('vdda').textContent=d.vdda_v.toFixed(2);$('up').textContent=fmtUp(d.uptime_ms);$('req').textContent=d.requests;
 $('uid').textContent='UID: '+d.uid;$('chip').textContent='Device ID 0x'+d.device_id+' · Flash '+d.flash_kb+' KB · STM32F407VE';
 if(!sliderActive){$('br').value=d.led_brightness;$('brTxt').textContent=d.led_brightness+'%'}
 hist.push(d.temp_c);hist.shift();draw();
-}catch(e){$('linkTxt').textContent='Sin conexión con la placa';$('dot').className='dot off'}busy=false}
+}catch(e){$('linkTxt').textContent='No connection to the board';$('dot').className='dot off'}busy=false}
 let sliderActive=false,sliderTimer=0;const slider=$('br');
 slider.addEventListener('input',()=>{sliderActive=true;$('brTxt').textContent=slider.value+'%';clearTimeout(sliderTimer);sliderTimer=setTimeout(()=>{sendLed(slider.value);sliderActive=false},120)});
 async function sendLed(v){try{await fetch('/api/led?b='+encodeURIComponent(v),{cache:'no-store'})}catch(e){}refresh()}
@@ -272,7 +272,7 @@ void setup()
 {
   Serial.begin(115200);
   delay(300);
-  Serial.println("\nSTM32F407 + LAN8720A: iniciando Ethernet...");
+  Serial.println("\nSTM32F407 + LAN8720A: starting Ethernet...");
 
   pinMode(LED_D2, OUTPUT);
   analogWriteResolution(8);
@@ -291,7 +291,7 @@ void setup()
   deviceId = (uint16_t)(*(const uint32_t *)0xE0042000U & 0xFFFU);
 
   if (Ethernet.begin(mac, 8000) == 0) {
-    Serial.println("DHCP no respondio, usando IP fija 192.168.1.177");
+    Serial.println("DHCP timeout, using static IP 192.168.1.177");
     IPAddress ip(192, 168, 1, 177);
     IPAddress gw(192, 168, 1, 1);
     IPAddress dns(192, 168, 1, 1);
