@@ -4,14 +4,19 @@ Proyecto listo para usar con la placa **MCUDev Black F407VE** (STM32F407VET6,
 Cortex-M4F a 168 MHz, 512 KB flash, 128 KB SRAM + 64 KB CCM) y un módulo
 Ethernet **LAN8720A** conectado por **RMII**.
 
+Incluye un **dashboard web en tiempo real** (HTML/CSS/JS embebido en flash, sin
+dependencias externas) con telemetría del chip y control PWM de un LED desde el
+navegador, más una **API JSON** (`/api/status`, `/api/led`).
+
 Incluye:
 
 - **`ethernet_test/`** — sketch Arduino/STM32duino con LwIP: cliente DHCP (con
-  fallback a IP fija `192.168.1.177`) y servidor HTTP en el puerto 80.
+  fallback a IP fija `192.168.1.177`), servidor HTTP con dashboard en tiempo
+  real y API JSON.
 - **`scripts/patch_stm32_core.py`** — parches idempotentes del core STM32duino
   necesarios para esta placa + LAN8720A (y para subir desde Arduino IDE 1.8.19).
 - **`openocd.cfg`** — configuración de OpenOCD por SWD.
-- **`docs/images/`** — fotos del montaje.
+- **`docs/images/`** — fotos del montaje y captura del dashboard.
 
 Probado con: STM32duino core 3.1.0, STM32duino LwIP 2.2.1, STM32duino
 STM32Ethernet 1.6.1, Arduino IDE 1.8.19 / arduino-cli 1.5.1, pyOCD 0.47.0,
@@ -43,6 +48,10 @@ sonda CMSIS-DAP "Keil ULINK2 CMSIS-DAP" (clon, FW 1.0).
 | *Montaje completo: placa, módulo y sonda CMSIS-DAP* | *Otra vista del montaje* |
 | <img src="docs/images/cmsis-dap-probe.jpg" width="320" alt="Sonda CMSIS-DAP (clon Keil ULINK2)"> | <img src="docs/images/board-f407ve-jtag.jpg" width="320" alt="Black F407VE con cable plano conectado"> |
 | *Sonda CMSIS-DAP "Keil ULINK2 CMSIS-DAP"* | *Black F407VE con el cable plano SWD/JTAG conectado* |
+
+![Dashboard web servido por la placa](docs/images/dashboard.png)
+
+*Dashboard servido por el STM32F407 (captura real): red, temperatura interna, VDDA, LED D2 por PWM y datos del MCU.*
 
 ## 2. Cableado LAN8720A ↔ STM32F407
 
@@ -151,6 +160,8 @@ STM32F407 + LAN8720A: iniciando Ethernet...
 DHCP no respondio, usando IP fija 192.168.1.177
 Link: ON
 IP: 192.168.1.177
+UID: 001D001F3336471636363339
+Flash: 512 KB
 ```
 
 ### 4.2 Probar la red
@@ -175,14 +186,48 @@ Pruebas:
 
 ```bash
 ping 192.168.1.177
-curl http://192.168.1.177/
+curl http://192.168.1.177/api/status
+curl "http://192.168.1.177/api/led?b=50"
 # o abrir http://192.168.1.177/ en el navegador
 ```
 
 **Opción B — conectado a un router/switch**: la placa pedirá DHCP y la IP
 asignada se muestra en el Monitor Serie.
 
-### 4.3 Alternativa: arduino-cli + pyOCD
+### 4.3 Dashboard y API
+
+El dashboard (`GET /`) es una página autocontenida (se actualiza cada segundo
+con `fetch`) que muestra:
+
+- IP/MAC, estado del enlace y latencia de la petición.
+- **Temperatura interna** del STM32F407 (sensor del chip, calibrado con
+  `TS_CAL1/TS_CAL2` y compensado con `VREFINT`).
+- **VDDA** estimada a partir de `VREFINT` y sus valores de calibración.
+- **Uptime**, contador de peticiones HTTP y gráfica de la temperatura.
+- **LED D2 (PA6)** con slider PWM de 0 a 100 % y botones rápidos (el LED es
+  activo a bajo; el PWM usa TIM3 a 1 kHz). *D3 (PA7) está ocupado por
+  `CRS_DV`, no se puede usar como GPIO.*
+- **UID** de 96 bits, tamaño de flash, Device ID y modelo.
+
+Endpoints:
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `GET` | `/` | Dashboard HTML (CSS/JS embebidos en flash) |
+| `GET` | `/api/status` | JSON con `ip`, `mac`, `link`, `uptime_ms`, `temp_c`, `vdda_v`, `led_brightness`, `requests`, `uid`, `flash_kb`, `device_id` |
+| `GET` | `/api/led?b=0..100` | Ajusta el brillo PWM del LED D2 (también acepta `on=1` / `on=0`); devuelve `{"ok":true,"brightness":N}` |
+| `GET` | `/favicon.ico` | `204 No Content` |
+
+Ejemplo de `/api/status`:
+
+```json
+{"ip":"192.168.1.177","mac":"02:00:00:12:34:56","link":true,"uptime_ms":11882,"temp_c":30.5,"vdda_v":3.29,"led_brightness":0,"requests":1,"uid":"001D001F3336471636363339","flash_kb":512,"device_id":"413"}
+```
+
+Nota: el sketch formatea los decimales con enteros (`formatFixed`) porque
+Newlib Nano no implementa `%f` en `snprintf` por defecto.
+
+### 4.4 Alternativa: arduino-cli + pyOCD
 
 ```bash
 # compilar (usb=CDCgen activa el Serial USB)
@@ -200,19 +245,34 @@ python3 -m venv ~/.local/share/pyocd-venv
   build/ethernet_test.ino.elf
 ```
 
-### 4.4 Alternativa: USB DFU (sin sonda)
+### 4.5 Alternativa: USB DFU (sin sonda)
 
-Solo para grabar (no depura). Pon el jumper `BT0` a **3V3** (`BOOT0=1`),
-`BT1` a GND (`BOOT1=0`) y pulsa RST: el chip aparece como `0483:df11` en
-`lsusb`. Flashea un `.bin` en `0x08000000` con `dfu-util`:
+Solo para grabar (no depura). En el header J3 de la placa las primeras filas
+son:
+
+```
+3V3  3V3
+3V3  3V3
+BT0  BT1
+GND  GND
+GND  GND
+```
+
+Para entrar en DFU (`BOOT0=1`, `BOOT1=0`): puentea **BT0 ↔ 3V3** (el 3V3
+inmediatamente encima, columna izquierda) y **BT1 ↔ GND** (el GND
+inmediatamente debajo, columna derecha), y pulsa RST o reconecta el USB. El
+chip aparece como `0483:df11` en `lsusb`. Flashea un `.bin` en `0x08000000`:
 
 ```bash
 ~/.arduino15/packages/arduino/tools/dfu-util/0.11.0-arduino5/dfu-util \
-  -a 0 -s 0x08000000 -D build/ethernet_test.ino.bin
+  -d 0483:df11 -a 0 -s 0x08000000 -D build/ethernet_test.ino.bin
 ```
 
-Después devuelve `BT0` a GND y pulsa RST. (El método *STM32CubeProgrammer
-(DFU)* del IDE requiere STM32CubeProgrammer instalado; `dfu-util` no.)
+Después pon los jumpers en **BT0 ↔ GND** y **BT1 ↔ GND** (arranque normal desde
+flash) y pulsa RST. Este método sirve también para recuperar la placa si una
+grabación por SWD se interrumpe y deja la flash corrupta. (El método
+*STM32CubeProgrammer (DFU)* del IDE requiere STM32CubeProgrammer instalado;
+`dfu-util` no.)
 
 ## 5. Depuración y flasheo con OpenOCD
 
@@ -258,8 +318,18 @@ Notas:
 - `Serial` es el USB CDC de la placa; `Serial1` es USART1 (TX=PA9, RX=PA10).
 - `Ethernet.begin(mac, 8000)` intenta DHCP durante 8 s; si falla, se configura
   `192.168.1.177/24` con gateway/DNS `192.168.1.1`.
-- `EthernetServer server(80)` atiende peticiones HTTP y responde una página
-  HTML sencilla.
+- `EthernetServer server(80)` atiende peticiones HTTP: sirve el dashboard en
+  `/`, JSON en `/api/status` y controla el LED en `/api/led`. El servidor lee
+  la línea de petición, drena cabeceras con timeout y cierra la conexión.
+- El dashboard y su JavaScript van en una cadena `const char[]` en flash
+  (`R"HTML(...)HTML"`), sin recursos externos; el navegador hace polling a
+  `/api/status` cada segundo.
+- La telemetría interna usa `analogReadResolution(12)` y los canales
+  `ATEMP`/`AVREF`; la temperatura se calcula con las constantes de calibración
+  de fábrica `TS_CAL1` (`0x1FFF7A2C`), `TS_CAL2` (`0x1FFF7A2E`) y
+  `VREFINT_CAL` (`0x1FFF7A2A`) leídas de la system memory.
+- El LED D2 (PA6) se controla con `analogWrite` (TIM3_CH1, 1 kHz) invertido
+  porque es activo a bajo: brillo `b` → duty `255*(100-b)/100`.
 - La pila LwIP se procesa con un temporizador de 1 ms (`TIM14`) que llama a
   `stm32_eth_scheduler()`; no hace falta llamar a `Ethernet.maintain()` en el
   `loop()`.
@@ -277,6 +347,9 @@ Notas:
 | No aparece `/dev/ttyACM0` | USB de la placa con cable solo-carga o firmware sin *USB support: Enabled (generic 'Serial')*. |
 | Monitor Serie vacío | El sketch imprime antes de que el USB CDC enumere; pulsa RST con el puerto abierto/reabriéndolo. |
 | `Link: OFF` o no hay IP | Cable de red no conectado al otro extremo, módulo sin 50 MHz en `nINT/REFCLK`, o `CRS` cargado por el LED D3 (quita R14). |
+| `temp_c` o `vdda_v` salen vacíos en el JSON | Newlib Nano no formatea `%f` en `snprintf`; el sketch ya usa `formatFixed()` con enteros. Si modificas el código, evita `%f` o añade `-u _printf_float`. |
+| La placa deja de responder tras cortarse una grabación SWD | La flash puede quedar corrupta a medias; recupera por USB DFU (sección 4.5): `0483:df11` + `dfu-util`. |
+| Los jumpers BT0/BT1 sin poner y la placa no arranca | BOOT0 queda flotante; para arranque normal puentea BT0 y BT1 a GND. |
 | Tras actualizar el core STM32duino nada compila/falla | Vuelve a ejecutar `python3 scripts/patch_stm32_core.py` (detecta la nueva versión). |
 
 ## 9. Referencias
